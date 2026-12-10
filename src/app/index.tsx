@@ -1,98 +1,123 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import TimerControls from "@/features/stopwatch/components/TimerControls";
+import TimerDisplay from "@/features/stopwatch/components/TimerDisplay";
+import { formatTime } from "@/features/stopwatch/utils/formatTime";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function StopwatchScreen() {
+  // parent to pass things to time display , buttons , laps
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
+  // elapesd
+  const [elapsed, setElapsed] = useState(0);
+  // running 
+  const [running, setRunning] = useState(false);
+  // to konw if the watch is idle or paused
+  const [hasStarted, setHasStarted] = useState(false);
+  // recodring laps
+  const [laps, setLaps] = useState<number[]>([]);
+
+  // using ref to to re-render when starting 
+  const startTimeRef = useRef(0);
+
+  const lastLapTimeRef = useRef(0);
+
+
+  // need to change elapsed 
+  useEffect(() => {
+    if (!running) return;
+
+
+    startTimeRef.current = Date.now() - elapsed;
+
+    const id = setInterval(() => {
+      setElapsed(Date.now() - startTimeRef.current);
+    }, 10);
+
+
+return () => clearInterval(id);
+  }, [running]);
+
+
+
+  const handleStart = () => {
+    setRunning(true);
+    setHasStarted(true);
   }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
+  const handlePause = () => {
+    setRunning(false);
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  const handleReset = () => {
+    setRunning(false);
+    setElapsed(0);
+    setHasStarted(false);
+     setLaps([]);
+  lastLapTimeRef.current = 0;
+  }
+
+  const handleLap = () => {
+  const lapTime = elapsed - lastLapTimeRef.current;
+
+  setLaps(prev => [...prev, lapTime]);
+
+  lastLapTimeRef.current = elapsed;
+};
+
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.card}>
+        <TimerDisplay elapsed={elapsed} />
+        <TimerControls handleStart={handleStart} handlePause={handlePause} handleReset={handleReset} running={running} hasStarted={hasStarted}  />
+      </View>
+
+
+      <Pressable
+          onPress={handleLap}
+          disabled={!running}
+          style={[styles.lapButton, !running && styles.disabled]}>
+          <Text style={styles.lapButtonText}>Lap</Text>
+        </Pressable>
+
+
+          <ScrollView style={styles.laps} contentContainerStyle={styles.lapsContent}>
+          {laps.map((lap, i) => (
+            <Text key={i} style={styles.lapText}>
+              {`Lap ${i + 1}    ${formatTime(lap)}`}
+            </Text>
+          ))}
+        </ScrollView>
+    </SafeAreaView>
+  )
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    backgroundColor: "#f3f4f8",
+    padding: 50,
+    alignItems: "center",
+    justifyContent: "center"
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+  card: {
+    justifyContent: "space-between",
+    alignItems: "center"
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  disabled: { opacity: 0.4 },
+  lapButton: {
+    marginTop:18,
+    paddingVertical: 10,
+    paddingHorizontal: 28,
+    borderRadius: 999,
+    borderWidth: 1.5,
+     color: '#333',
+    marginBottom: 16,
   },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  lapButtonText: { color: '#333', fontWeight: '600' },
+  laps: { alignSelf: 'stretch' },
+  lapsContent: { alignItems: 'center', gap: 4 },
+  lapText: { color: '#c7cbe8', fontSize: 16 },
 });
